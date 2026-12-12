@@ -39,12 +39,18 @@ checks in the host.
 The exported, frozen `DEFAULT_LIMITS` keep the existing defaults, including
 900-second access tokens, 604800-second refresh families, and 128 rotations.
 Hosts may opt into higher `configuration.limits` up to the exported, frozen
-`MAX_LIMITS`: `accessLifetimeSeconds: 3600`,
-`refreshFamilyLifetimeSeconds: 31536000` (365 days), and `maxRotations: 147`.
+`MAX_LIMITS`: `accessLifetimeSeconds: 86400` (24 hours),
+`refreshFamilyLifetimeSeconds: 31536000` (365 days), `maxRotations: 40000`, and
+`maxRows: 80005`.
 Other ceilings stay at their defaults: device and authorization requests 600
-seconds, authorization codes 120 seconds, polling interval 5 seconds, 300 rows,
+seconds, authorization codes 120 seconds, polling interval 5 seconds,
 16384 input bytes, 16 scopes, and 4 conflict attempts. Overrides must be positive
 safe integers, with at least 8 rows and 512 input bytes.
+
+Supplying `maxRotations` while omitting `maxRows` sets the row budget to
+`Math.max(300, 2 * maxRotations + 5)`. An explicit `maxRows` is honored exactly,
+even when it requires relinking before the configured rotation cap. Omitting
+both keeps the existing defaults of 128 rotations and 300 rows.
 
 Supply `limits` as a plain object with the local `Object.prototype` or a null
 prototype. Class instances, custom prototypes, and objects from another realm
@@ -53,14 +59,22 @@ string-keyed data properties are validated, including non-enumerable ones;
 unknown keys, symbol keys, and accessors are rejected without invoking getters.
 Inherited limit values are never used.
 
-Absolute family expiry does not guarantee continuous refresh for that lifetime.
 Issuance uses four rows; each refresh retains its consumed hash and adds an
-Audit row, with one row reserved for terminal revocation. The 300-row ceiling
-therefore permits at most 147 rotations; a lower row limit can require relinking
-earlier. Active-family hashes are retained, and hosts clean up only after
-absolute expiry. Longer-lived grants widen exposure, so pair higher ceilings
-with owner grant-listing and revocation UI. Access tokens remain bounded to one
-hour to limit bearer exposure.
+Audit row, with one row reserved for terminal revocation. The 40000-rotation
+ceiling accommodates a year at a 15-minute refresh cadence within the absolute
+family deadline and configured caps. Current authority, revocation, and other
+limits still apply; continuous connectivity is not guaranteed. The maximum
+footprint is roughly 80000 rows per family. Hosts must size storage and bounded
+post-expiry retention cleanup accordingly, using continuation pages and small
+delete batches rather than reading or deleting the whole family at once.
+Active-family hashes are never pruned to extend capacity. The package supplies
+no sweep operation.
+
+Longer-lived grants widen exposure, so pair higher ceilings with owner
+grant-listing and revocation UI. The 24-hour access ceiling increases the bearer
+exposure window. Each resource request checks the authoritative grant head and
+current host authority, so revocation takes effect on the next request;
+access-token lifetime is not an authorization lease.
 
 Hosts that render a connected-agents page list the signed-in owner's approved
 grants with `listGrants(browserContext, { ownerPrincipal, cursor?, limit?, statuses? })`.

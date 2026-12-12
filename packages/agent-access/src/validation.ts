@@ -27,10 +27,11 @@ export const DEFAULT_LIMITS: AgentAccessLimits = Object.freeze({
 /** Explicit host opt-in ceilings; physical row capacity can require earlier relinking. */
 export const MAX_LIMITS: AgentAccessLimits = Object.freeze({
   ...DEFAULT_LIMITS,
-  accessLifetimeSeconds: 3600,
+  accessLifetimeSeconds: 86400,
   refreshFamilyLifetimeSeconds: 31536000,
-  // Four issuance rows, two per refresh, and one reserved terminal row fit in 300.
-  maxRotations: 147,
+  maxRotations: 40000,
+  // Four issuance rows, two per refresh, and one reserved terminal row.
+  maxRows: 80005,
 });
 
 const CONTROL = /[\u0000-\u001F\u007F-\u009F]/;
@@ -267,6 +268,17 @@ export function normalizeConfiguration(
       )
         fail();
       limits[key] = candidate;
+    }
+    if (
+      Object.hasOwn(supplied, "maxRotations") &&
+      !Object.hasOwn(supplied, "maxRows")
+    ) {
+      const rows = Math.max(
+        DEFAULT_LIMITS.maxRows,
+        (limits.maxRotations ?? DEFAULT_LIMITS.maxRotations) * 2 + 5,
+      );
+      if (!Number.isSafeInteger(rows) || rows > MAX_LIMITS.maxRows) fail();
+      limits.maxRows = rows;
     }
   }
   if ((limits.maxRows ?? 0) < 8 || (limits.maxInputBytes ?? 0) < 512) fail();

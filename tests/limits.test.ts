@@ -49,10 +49,14 @@ describe("public grant limit configuration", () => {
       expect(MAX_LIMITS[key]).toBeGreaterThanOrEqual(DEFAULT_LIMITS[key]);
     expect(MAX_LIMITS).toEqual({
       ...DEFAULT_LIMITS,
-      accessLifetimeSeconds: 3600,
+      accessLifetimeSeconds: 86400,
       refreshFamilyLifetimeSeconds: 31536000,
-      maxRotations: 147,
+      maxRotations: 40000,
+      maxRows: 80005,
     });
+    expect(MAX_LIMITS.maxRotations * 2 + 5).toBeLessThanOrEqual(
+      MAX_LIMITS.maxRows,
+    );
   });
 
   it("accepts all ceilings together without changing omitted defaults", () => {
@@ -69,8 +73,52 @@ describe("public grant limit configuration", () => {
     const limits = { [key]: MAX_LIMITS[key] };
     expect(
       normalizeConfiguration({ ...configuration(), limits }).limits,
-    ).toEqual({ ...DEFAULT_LIMITS, ...limits });
+    ).toEqual({
+      ...DEFAULT_LIMITS,
+      ...limits,
+      ...(key === "maxRotations" ? { maxRows: MAX_LIMITS.maxRows } : {}),
+    });
     expect(() => publicConfiguration(limits)).not.toThrow();
+  });
+
+  it.each([
+    [40000, 80005],
+    [100, 300],
+    [1000, 2005],
+  ])(
+    "scales omitted rows for explicit maxRotations %i to %i",
+    (maxRotations, maxRows) => {
+      const limits = normalizeConfiguration({
+        ...configuration(),
+        limits: { maxRotations },
+      }).limits;
+      expect(limits).toEqual({ ...DEFAULT_LIMITS, maxRotations, maxRows });
+      expect(() => publicConfiguration({ maxRotations })).not.toThrow();
+    },
+  );
+
+  it.each([8, 300, 80005])(
+    "honors explicit maxRows %i with the highest rotation setting",
+    (maxRows) => {
+      const supplied = { maxRotations: 40000, maxRows };
+      expect(
+        normalizeConfiguration({ ...configuration(), limits: supplied }).limits,
+      ).toEqual({ ...DEFAULT_LIMITS, ...supplied });
+      expect(() => publicConfiguration(supplied)).not.toThrow();
+    },
+  );
+
+  it("scales rows for non-enumerable own rotation limits and honors non-enumerable own row limits", () => {
+    const supplied = Object.defineProperty({}, "maxRotations", {
+      value: 1000,
+    });
+    expect(
+      normalizeConfiguration({ ...configuration(), limits: supplied }).limits,
+    ).toMatchObject({ maxRotations: 1000, maxRows: 2005 });
+    Object.defineProperty(supplied, "maxRows", { value: 8 });
+    expect(
+      normalizeConfiguration({ ...configuration(), limits: supplied }).limits,
+    ).toMatchObject({ maxRotations: 1000, maxRows: 8 });
   });
 
   it.each(keys)("rejects one over MAX_LIMITS.%s", (key) => {

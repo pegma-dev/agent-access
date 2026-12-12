@@ -448,8 +448,8 @@ assert.deepEqual(api.DEFAULT_LIMITS, {
   maxScopes: 16, maxConflictAttempts: 4,
 });
 assert.deepEqual(api.MAX_LIMITS, {
-  ...api.DEFAULT_LIMITS, accessLifetimeSeconds: 3600,
-  refreshFamilyLifetimeSeconds: 31536000, maxRotations: 147,
+  ...api.DEFAULT_LIMITS, accessLifetimeSeconds: 86400,
+  refreshFamilyLifetimeSeconds: 31536000, maxRotations: 40000, maxRows: 80005,
 });
 await assert.rejects(import("@pegma/agent-access/dist/service.js"), {
   code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
