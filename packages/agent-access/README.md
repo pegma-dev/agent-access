@@ -46,6 +46,13 @@ seconds, authorization codes 120 seconds, polling interval 5 seconds, 300 rows,
 16384 input bytes, 16 scopes, and 4 conflict attempts. Overrides must be positive
 safe integers, with at least 8 rows and 512 input bytes.
 
+Supply `limits` as a plain object with the local `Object.prototype` or a null
+prototype. Class instances, custom prototypes, and objects from another realm
+must have their own values copied into a local plain object first. All own
+string-keyed data properties are validated, including non-enumerable ones;
+unknown keys, symbol keys, and accessors are rejected without invoking getters.
+Inherited limit values are never used.
+
 Absolute family expiry does not guarantee continuous refresh for that lifetime.
 Issuance uses four rows; each refresh retains its consumed hash and adds an
 Audit row, with one row reserved for terminal revocation. The 300-row ceiling

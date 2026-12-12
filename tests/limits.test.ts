@@ -4,6 +4,7 @@ import {
   type AgentAccessLimits,
 } from "@pegma/agent-access";
 import { createMemoryStore } from "@pegma/storage-core";
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { normalizeConfiguration } from "../packages/agent-access/src/validation.js";
 import { configuration, fixture } from "../test/fixtures.js";
@@ -129,6 +130,36 @@ describe("public grant limit configuration", () => {
       expect.objectContaining({ code: "invalid_request" }),
     );
     expect(invoked).toBe(false);
+  });
+
+  it("accepts null prototypes and validates non-enumerable own data properties", () => {
+    const limits = Object.create(null) as Partial<AgentAccessLimits>;
+    Object.defineProperty(limits, "accessLifetimeSeconds", {
+      value: MAX_LIMITS.accessLifetimeSeconds,
+    });
+    expect(
+      normalizeConfiguration({ ...configuration(), limits }).limits,
+    ).toEqual({
+      ...DEFAULT_LIMITS,
+      accessLifetimeSeconds: MAX_LIMITS.accessLifetimeSeconds,
+    });
+    expect(() => publicConfiguration(limits)).not.toThrow();
+    expect(() =>
+      publicConfiguration(Object.defineProperty({}, "unknown", { value: 1 })),
+    ).toThrowError(expect.objectContaining({ code: "invalid_request" }));
+  });
+
+  it("rejects symbol keys, class instances, and cross-realm limit containers", () => {
+    class Limits {
+      readonly accessLifetimeSeconds = DEFAULT_LIMITS.accessLifetimeSeconds;
+    }
+    const foreign: unknown = runInNewContext(
+      "({ accessLifetimeSeconds: 900 })",
+    );
+    for (const limits of [{ [Symbol("limit")]: 1 }, new Limits(), foreign])
+      expect(() => publicConfiguration(limits)).toThrowError(
+        expect.objectContaining({ code: "invalid_request" }),
+      );
   });
 
   it("preserves the minimum row and input-byte limits", () => {

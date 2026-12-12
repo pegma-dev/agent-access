@@ -64,8 +64,13 @@ override individual `limits` up to the exported, frozen `MAX_LIMITS` ceilings:
 | `maxConflictAttempts`          | 4       | 4        |
 
 Overrides must be positive safe integers; `maxRows` must be at least 8 and
-`maxInputBytes` at least 512. Unknown limit keys are rejected. Omitting a limit
-uses its default.
+`maxInputBytes` at least 512. Omitting a limit uses its default. Supply `limits`
+as a plain object with the local `Object.prototype` or a null prototype.
+Class instances, custom prototypes, and objects from another realm are rejected;
+copy their own values into a local plain object first. Every own string-keyed
+data property is validated, including non-enumerable properties. Unknown keys,
+symbol keys, and accessor properties are rejected without invoking getters.
+Inherited limit values are never used.
 
 The 365-day refresh-family ceiling is an absolute expiry, preserved across
 refreshes. It does not guarantee a year of continuous refresh: issuance uses

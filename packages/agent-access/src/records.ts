@@ -93,7 +93,7 @@ function validate(record: AgentAccessRecord): void {
       head.rotations > MAX_LIMITS.maxRotations ||
       !Array.isArray(head.requestedScopes) ||
       head.requestedScopes.length === 0 ||
-      head.requestedScopes.length > 16
+      head.requestedScopes.length > MAX_LIMITS.maxScopes
     )
       throw new Error("Invalid stored grant");
     for (const time of [
