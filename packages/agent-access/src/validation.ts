@@ -24,6 +24,15 @@ export const DEFAULT_LIMITS: AgentAccessLimits = Object.freeze({
   maxConflictAttempts: 4,
 });
 
+/** Explicit host opt-in ceilings; physical row capacity can require earlier relinking. */
+export const MAX_LIMITS: AgentAccessLimits = Object.freeze({
+  ...DEFAULT_LIMITS,
+  accessLifetimeSeconds: 3600,
+  refreshFamilyLifetimeSeconds: 31536000,
+  // Four issuance rows, two per refresh, and one reserved terminal row fit in 300.
+  maxRotations: 147,
+});
+
 const CONTROL = /[\u0000-\u001F\u007F-\u009F]/;
 const SCOPE_NAME = /^[\u0021\u0023-\u005B\u005D-\u007E]+$/;
 const ENDPOINT_NAMES = [
@@ -245,14 +254,16 @@ export function normalizeConfiguration(
   if (Object.hasOwn(value, "limits")) {
     const supplied = own(value, "limits");
     object(supplied);
-    for (const key of Object.keys(supplied)) {
-      if (!Object.hasOwn(DEFAULT_LIMITS, key)) fail();
+    const prototype = Object.getPrototypeOf(supplied);
+    if (prototype !== null && prototype !== Object.prototype) fail();
+    for (const key of Reflect.ownKeys(supplied)) {
+      if (typeof key !== "string" || !Object.hasOwn(MAX_LIMITS, key)) fail();
       const candidate = own(supplied, key);
       if (
         typeof candidate !== "number" ||
         !Number.isSafeInteger(candidate) ||
         candidate <= 0 ||
-        candidate > DEFAULT_LIMITS[key as keyof AgentAccessLimits]
+        candidate > MAX_LIMITS[key as keyof AgentAccessLimits]
       )
         fail();
       limits[key] = candidate;

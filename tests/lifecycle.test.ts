@@ -1,5 +1,7 @@
 import {
   createAgentAccess,
+  DEFAULT_LIMITS,
+  MAX_LIMITS,
   type BrowserApprovalContext,
 } from "@pegma/agent-access";
 import { describe, expect, it } from "vitest";
@@ -21,9 +23,142 @@ import {
   WRITE,
 } from "../test/fixtures.js";
 import { storeFactories } from "../test/stores.js";
+import { traceStore } from "../test/trace-store.js";
 
 for (const [backend, makeStore] of storeFactories) {
   describe(`${backend}: public Agent Access lifecycle`, () => {
+    it.each(["device_code", "authorization_code"] as const)(
+      "honors opt-in lifetimes for %s without extending the absolute refresh deadline",
+      async (flow) => {
+        const world = fixture(await makeStore(), {
+          ...configuration(),
+          limits: MAX_LIMITS,
+        });
+        const linked =
+          flow === "device_code"
+            ? await world.completeDevice([READ])
+            : await world.completeAuthorization([READ]);
+        expect(linked.tokens.expires_in).toBe(3600);
+        const issuedAt = Date.parse(world.clock.now());
+        const expiresAt = new Date(issuedAt + 31536000 * 1_000).toISOString();
+        const grantId = linked.approval.requestId;
+        expect(await world.service.getGrant(browser, grantId)).toMatchObject({
+          status: "active",
+          expiresAt,
+        });
+
+        world.advance(DEFAULT_LIMITS.refreshFamilyLifetimeSeconds + 1);
+        const refreshed = await world.service.refresh({
+          clientId: CLIENT,
+          resource: RESOURCE,
+          refreshToken: linked.tokens.refresh_token,
+        });
+        expect(refreshed.expires_in).toBe(3600);
+        expect(await world.service.getGrant(browser, grantId)).toMatchObject({
+          status: "active",
+          expiresAt,
+        });
+        await expect(
+          world.service.authenticate({
+            token: refreshed.access_token,
+            resource: RESOURCE,
+          }),
+        ).resolves.toMatchObject({ grantId });
+
+        world.advance(
+          MAX_LIMITS.refreshFamilyLifetimeSeconds -
+            DEFAULT_LIMITS.refreshFamilyLifetimeSeconds -
+            1 -
+            1800,
+        );
+        const final = await world.service.refresh({
+          clientId: CLIENT,
+          resource: RESOURCE,
+          refreshToken: refreshed.refresh_token,
+        });
+        expect(final.expires_in).toBe(1800);
+        expect(await world.service.getGrant(browser, grantId)).toMatchObject({
+          expiresAt,
+        });
+        world.advance(1800);
+        await expect(
+          world.service.refresh({
+            clientId: CLIENT,
+            resource: RESOURCE,
+            refreshToken: final.refresh_token,
+          }),
+        ).rejects.toMatchObject({ code: "invalid_grant" });
+        expect(await world.service.getGrant(browser, grantId)).toMatchObject({
+          status: "expired",
+          expiresAt,
+        });
+      },
+    );
+
+    it("retains every refresh hash through the higher rotation ceiling and detects reuse after limits are lowered", async () => {
+      const traced = traceStore(await makeStore());
+      const world = fixture(traced.store, {
+        ...configuration(),
+        limits: MAX_LIMITS,
+      });
+      const initial = await world.completeDevice([READ]);
+      const grantId = initial.approval.requestId;
+      let tokens = initial.tokens;
+      for (let rotation = 0; rotation < MAX_LIMITS.maxRotations; rotation += 1)
+        tokens = await world.service.refresh({
+          clientId: CLIENT,
+          resource: RESOURCE,
+          refreshToken: tokens.refresh_token,
+        });
+      await expect(
+        world.service.authenticate({
+          token: tokens.access_token,
+          resource: RESOURCE,
+        }),
+      ).resolves.toMatchObject({ grantId });
+      const rows = (await traced.snapshot())
+        .find(({ collection }) => collection === "agent-access.records.v1")
+        ?.rows.filter(({ key }) => key.partition === grantId);
+      expect(rows).toHaveLength(4 + 2 * MAX_LIMITS.maxRotations);
+      expect(
+        rows?.filter(({ record }) => record.kind === "consumed"),
+      ).toHaveLength(MAX_LIMITS.maxRotations);
+      expect(
+        traced.transactions
+          .filter(({ collection }) => collection === "agent-access.records.v1")
+          .every(({ actions }) => actions.length <= 3),
+      ).toBe(true);
+
+      const restarted = createAgentAccess({
+        ...world.options,
+        configuration: configuration(),
+      });
+      await expect(
+        restarted.refresh({
+          clientId: CLIENT,
+          resource: RESOURCE,
+          refreshToken: initial.tokens.refresh_token,
+        }),
+      ).rejects.toMatchObject({ code: "invalid_grant" });
+      expect(await restarted.getGrant(browser, grantId)).toMatchObject({
+        status: "revoked",
+      });
+      await expect(
+        restarted.authenticate({
+          token: tokens.access_token,
+          resource: RESOURCE,
+        }),
+      ).rejects.toMatchObject({ code: "invalid_token" });
+      const terminalRows = (await traced.snapshot())
+        .find(({ collection }) => collection === "agent-access.records.v1")
+        ?.rows.filter(({ key }) => key.partition === grantId);
+      expect(terminalRows).toHaveLength(5 + 2 * MAX_LIMITS.maxRotations);
+      expect(
+        terminalRows?.filter(({ record }) => record.kind === "consumed"),
+      ).toHaveLength(MAX_LIMITS.maxRotations);
+      expect(JSON.stringify(terminalRows)).toContain("refresh_reuse_revoked");
+    });
+
     it("links a device with explicit reduced consent and delegates only scoped current permissions", async () => {
       const world = fixture(await makeStore());
       const { device, approval, tokens } = await world.completeDevice(SCOPES, [

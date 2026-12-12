@@ -46,14 +46,41 @@ compatibility exception does not relax issuer, resource, or server endpoint
 HTTPS requirements. No metadata URLs are fetched, and registration and scope
 expansion are never implicit.
 
-Defaults are device authorization 600 seconds; authorization request 600
-seconds; authorization code 120 seconds; access token 900 seconds; refresh
-family 604800 seconds; device polling interval 5 seconds; 128 refresh rotations;
-300 rows per family; 16384 input bytes; 16 selected scopes; and 4 storage
-conflict attempts. Overrides cannot exceed these maxima. The service reserves
-control/audit capacity for terminal revocation instead of spending every row on
-ordinary rotations. Hosts enforce their additional distributed/IP/account
-limits before invoking this service.
+The exported, frozen `DEFAULT_LIMITS` remain unchanged. Hosts may explicitly
+override individual `limits` up to the exported, frozen `MAX_LIMITS` ceilings:
+
+| Limit                          | Default | Maximum  |
+| ------------------------------ | ------- | -------- |
+| `deviceLifetimeSeconds`        | 600     | 600      |
+| `authRequestLifetimeSeconds`   | 600     | 600      |
+| `codeLifetimeSeconds`          | 120     | 120      |
+| `accessLifetimeSeconds`        | 900     | 3600     |
+| `refreshFamilyLifetimeSeconds` | 604800  | 31536000 |
+| `pollIntervalSeconds`          | 5       | 5        |
+| `maxRotations`                 | 128     | 147      |
+| `maxRows`                      | 300     | 300      |
+| `maxInputBytes`                | 16384   | 16384    |
+| `maxScopes`                    | 16      | 16       |
+| `maxConflictAttempts`          | 4       | 4        |
+
+Overrides must be positive safe integers; `maxRows` must be at least 8 and
+`maxInputBytes` at least 512. Unknown limit keys are rejected. Omitting a limit
+uses its default.
+
+The 365-day refresh-family ceiling is an absolute expiry, preserved across
+refreshes. It does not guarantee a year of continuous refresh: issuance uses
+four rows, each rotation retains a consumed-refresh hash and adds an Audit row,
+and one row is reserved for terminal revocation. Thus the 300-row ceiling
+permits at most 147 rotations; a smaller configured `maxRows` can require
+relinking earlier. The family requires relinking when either its row or
+rotation cap is reached. Active-family hashes are never pruned to extend
+capacity, and hosts perform bounded retention cleanup only after absolute
+expiry.
+
+Longer-lived grants widen exposure. Hosts should pair higher ceilings with
+owner grant-listing and revocation UI, and enforce their additional
+distributed/IP/account limits before invoking this service. Access tokens
+remain bounded to one hour to limit bearer exposure.
 
 Knowledge Base hosts initially register only their explicit draft-read,
 draft-write, and evidence-submit mappings. The generic package does not ship a

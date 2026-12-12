@@ -55,6 +55,7 @@ import type {
 } from "./types.js";
 import {
   captureInput,
+  MAX_LIMITS,
   getClient,
   normalizeConfiguration,
   selectScopes,
@@ -269,7 +270,10 @@ class AgentAccessService implements AgentAccessServicePort {
         const terminal = ["revoked", "expired", "denied"].includes(next.status);
         // Lowering an operational limit must never remove the reserved revocation path.
         if (
-          next.rows > (terminal ? 300 : this.configuration.limits.maxRows - 1)
+          next.rows >
+          (terminal
+            ? MAX_LIMITS.maxRows
+            : this.configuration.limits.maxRows - 1)
         )
           throw new OAuthError("invalid_grant");
         const actions = [

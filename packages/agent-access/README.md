@@ -36,6 +36,25 @@ routes with `createAgentAccessHttp` and protect resource handlers with
 context for the actual operation. Keep browser approval and its CSRF/origin
 checks in the host.
 
+The exported, frozen `DEFAULT_LIMITS` keep the existing defaults, including
+900-second access tokens, 604800-second refresh families, and 128 rotations.
+Hosts may opt into higher `configuration.limits` up to the exported, frozen
+`MAX_LIMITS`: `accessLifetimeSeconds: 3600`,
+`refreshFamilyLifetimeSeconds: 31536000` (365 days), and `maxRotations: 147`.
+Other ceilings stay at their defaults: device and authorization requests 600
+seconds, authorization codes 120 seconds, polling interval 5 seconds, 300 rows,
+16384 input bytes, 16 scopes, and 4 conflict attempts. Overrides must be positive
+safe integers, with at least 8 rows and 512 input bytes.
+
+Absolute family expiry does not guarantee continuous refresh for that lifetime.
+Issuance uses four rows; each refresh retains its consumed hash and adds an
+Audit row, with one row reserved for terminal revocation. The 300-row ceiling
+therefore permits at most 147 rotations; a lower row limit can require relinking
+earlier. Active-family hashes are retained, and hosts clean up only after
+absolute expiry. Longer-lived grants widen exposure, so pair higher ceilings
+with owner grant-listing and revocation UI. Access tokens remain bounded to one
+hour to limit bearer exposure.
+
 Hosts that render a connected-agents page list the signed-in owner's approved
 grants with `listGrants(browserContext, { ownerPrincipal, cursor?, limit?, statuses? })`.
 Pages are owner-only, bounded (default 20, maximum 100), and continue with an

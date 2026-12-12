@@ -431,7 +431,7 @@ import assert from "node:assert/strict";
 import { createMemoryStore } from "@pegma/storage-core";
 const api = await import(${JSON.stringify(specifier)});
 assert.deepEqual(Object.keys(api).sort(), [
-  "DEFAULT_APPROVAL_PERMISSION", "DEFAULT_LIMITS", "OAuthError",
+  "DEFAULT_APPROVAL_PERMISSION", "DEFAULT_LIMITS", "MAX_LIMITS", "OAuthError",
   "createAgentAccess", "createAgentAccessHttp", "createProtectedResourceAuthenticator",
 ].sort());
 for (const name of ["createAgentAccess", "createAgentAccessHttp", "createProtectedResourceAuthenticator", "OAuthError"]) {
@@ -439,6 +439,18 @@ for (const name of ["createAgentAccess", "createAgentAccessHttp", "createProtect
 }
 assert.equal(api.DEFAULT_APPROVAL_PERMISSION, "agent.access.link");
 assert.ok(Object.isFrozen(api.DEFAULT_LIMITS));
+assert.ok(Object.isFrozen(api.MAX_LIMITS));
+assert.deepEqual(api.DEFAULT_LIMITS, {
+  deviceLifetimeSeconds: 600, authRequestLifetimeSeconds: 600,
+  codeLifetimeSeconds: 120, accessLifetimeSeconds: 900,
+  refreshFamilyLifetimeSeconds: 604800, pollIntervalSeconds: 5,
+  maxRotations: 128, maxRows: 300, maxInputBytes: 16384,
+  maxScopes: 16, maxConflictAttempts: 4,
+});
+assert.deepEqual(api.MAX_LIMITS, {
+  ...api.DEFAULT_LIMITS, accessLifetimeSeconds: 3600,
+  refreshFamilyLifetimeSeconds: 31536000, maxRotations: 147,
+});
 await assert.rejects(import("@pegma/agent-access/dist/service.js"), {
   code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
 });
@@ -450,6 +462,7 @@ const service = api.createAgentAccess({
     issuer: "https://agent-access.example.test",
     resource: "https://resource.example.test/mcp",
     approvalPermission: api.DEFAULT_APPROVAL_PERMISSION,
+    limits: api.MAX_LIMITS,
     endpoints: {
       authorize: "https://agent-access.example.test/oauth/authorize",
       deviceAuthorization: "https://agent-access.example.test/oauth/device",
