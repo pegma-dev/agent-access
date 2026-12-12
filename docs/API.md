@@ -46,14 +46,60 @@ compatibility exception does not relax issuer, resource, or server endpoint
 HTTPS requirements. No metadata URLs are fetched, and registration and scope
 expansion are never implicit.
 
-Defaults are device authorization 600 seconds; authorization request 600
-seconds; authorization code 120 seconds; access token 900 seconds; refresh
-family 604800 seconds; device polling interval 5 seconds; 128 refresh rotations;
-300 rows per family; 16384 input bytes; 16 selected scopes; and 4 storage
-conflict attempts. Overrides cannot exceed these maxima. The service reserves
-control/audit capacity for terminal revocation instead of spending every row on
-ordinary rotations. Hosts enforce their additional distributed/IP/account
-limits before invoking this service.
+The exported, frozen `DEFAULT_LIMITS` remain unchanged. Hosts may explicitly
+override individual `limits` up to the exported, frozen `MAX_LIMITS` ceilings:
+
+| Limit                          | Default | Maximum  |
+| ------------------------------ | ------- | -------- |
+| `deviceLifetimeSeconds`        | 600     | 600      |
+| `authRequestLifetimeSeconds`   | 600     | 600      |
+| `codeLifetimeSeconds`          | 120     | 120      |
+| `accessLifetimeSeconds`        | 900     | 86400    |
+| `refreshFamilyLifetimeSeconds` | 604800  | 31536000 |
+| `pollIntervalSeconds`          | 5       | 5        |
+| `maxRotations`                 | 128     | 40000    |
+| `maxRows`                      | 300     | 80005    |
+| `maxInputBytes`                | 16384   | 16384    |
+| `maxScopes`                    | 16      | 16       |
+| `maxConflictAttempts`          | 4       | 4        |
+
+Overrides must be positive safe integers; `maxRows` must be at least 8 and
+`maxInputBytes` at least 512. Omitting a limit uses its default, with one
+exception: when `maxRotations` is explicitly supplied and `maxRows` is omitted,
+`maxRows` becomes `Math.max(300, 2 * maxRotations + 5)`. This fits the configured
+rotations within the 80005-row ceiling. An explicit `maxRows` is honored
+exactly, even if it requires relinking before `maxRotations` is reached.
+Omitting both preserves the defaults of 128 rotations and 300 rows.
+
+Supply `limits` as a plain object with the local `Object.prototype` or a null
+prototype.
+Class instances, custom prototypes, and objects from another realm are rejected;
+copy their own values into a local plain object first. Every own string-keyed
+data property is validated, including non-enumerable properties. Unknown keys,
+symbol keys, and accessor properties are rejected without invoking getters.
+Inherited limit values are never used.
+
+The 365-day refresh-family ceiling is an absolute expiry, preserved across
+refreshes. Issuance uses four rows, each rotation retains a consumed-refresh
+hash and adds an Audit row, and one row is reserved for terminal revocation.
+The row budget for a configured rotation count is therefore
+`2 * maxRotations + 5`. The 40000-rotation ceiling accommodates a year at a
+15-minute refresh cadence within that absolute deadline and the configured
+caps. This is not a connection guarantee: current authority, revocation, and
+other configured limits still apply. Reaching a row or rotation cap requires
+relinking.
+
+Storage grows by two rows per refresh, up to roughly 80000 rows per family at
+the maximum. Hosts must size storage and bounded post-expiry retention cleanup
+for that footprint. Active-family hashes are never pruned to extend capacity;
+cleanup runs only after absolute expiry.
+
+Longer-lived grants widen exposure. Hosts should pair higher ceilings with
+owner grant-listing and revocation UI, and enforce their additional
+distributed/IP/account limits before invoking this service. The 24-hour access
+ceiling increases the bearer exposure window. Each resource request checks the
+authoritative grant head and current host authority, so revocation takes effect
+on the next request; access-token lifetime is not an authorization lease.
 
 Knowledge Base hosts initially register only their explicit draft-read,
 draft-write, and evidence-submit mappings. The generic package does not ship a
@@ -208,9 +254,12 @@ do {
 } while (cursor !== null);
 ```
 
-Each call scans at most `limit` physical grant rows (default 100, maximum 1000) through Storage Core's authoritative scan and indexes approved, owned
-heads for this issuer and resource. Reruns and concurrent approvals add nothing
-twice. The scan cursor is the storage adapter's own continuation and is passed
+Each call processes at most `limit` physical grant rows (default 100, maximum 1000) returned by Storage Core's authoritative scan and indexes approved, owned
+heads for this issuer and resource. This bounds rows decoded and processed by
+Agent Access, not the adapter's internal scan work: the memory adapter visits
+the entire collection to select a page. Hosts with larger retained datasets
+should choose an adapter with paginated backend scans. Reruns and concurrent
+approvals add nothing twice. The scan cursor is the storage adapter's own continuation and is passed
 through unchanged. A non-string or empty cursor, or one exceeding the
 configured input bound, fails as `invalid_request`; a cursor the adapter
 itself rejects fails as `server_error`. Run it from a host maintenance job
@@ -259,9 +308,12 @@ when constructed without a status override.
 The API deliberately has no sweep operation; `listGrants` is owner-scoped
 discovery, not a retention enumerator. A host retention job must keep the
 entire partition, including consumed refresh hashes and
-Audit events, until the absolute family lifetime has ended. Cleanup must use
-bounded storage operations and a reviewed host retention policy. Deleting
-consumed hashes early would disable reuse detection. Source validation does
+Audit events, until the absolute family lifetime has ended. After verifying
+absolute expiry, cleanup must use continuation pages and bounded delete batches
+under a reviewed host retention policy. Do not read an entire maximum-size
+family into memory or delete it in one transaction; the supplied adapters cap
+transactions at 100 actions. Deleting consumed hashes early would disable reuse
+detection. Source validation does
 not publish the package, configure a trusted publisher, or activate a host.
 
 Owner-index rows hold only a grant ID and a sequence number. Listing skips

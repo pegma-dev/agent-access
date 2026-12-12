@@ -1,5 +1,6 @@
 import {
   createAgentAccess,
+  DEFAULT_LIMITS,
   OAuthError,
   type TokenResult,
 } from "@pegma/agent-access";
@@ -482,7 +483,7 @@ for (const [backend, makeStore] of storeFactories) {
           .flatMap(({ rows: collectionRows }) => collectionRows)
           .filter(({ key }) => key.partition === delegated.grantId);
         expect(rows.length).toBeGreaterThan(8);
-        expect(rows.length).toBeLessThanOrEqual(300);
+        expect(rows.length).toBeLessThanOrEqual(DEFAULT_LIMITS.maxRows);
         expect(
           rows.filter(({ record }) => record.kind === "consumed"),
         ).toHaveLength(3);

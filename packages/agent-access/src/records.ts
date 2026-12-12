@@ -1,6 +1,7 @@
 import type { AuditEvent } from "@pegma/audit";
 import { defineCollection, type StoredRecord } from "@pegma/storage-core";
 import type { ScopeDefinition, GrantType } from "./types.js";
+import { MAX_LIMITS } from "./validation.js";
 
 /** One head is the CAS fence for every credential in a grant's partition. */
 export interface GrantHead {
@@ -84,15 +85,15 @@ function validate(record: AgentAccessRecord): void {
       ].includes(head.status) ||
       !Number.isSafeInteger(head.rows) ||
       head.rows < 2 ||
-      head.rows > 300 ||
+      head.rows > MAX_LIMITS.maxRows ||
       !Number.isSafeInteger(head.generation) ||
       head.generation < 1 ||
       !Number.isSafeInteger(head.rotations) ||
       head.rotations < 0 ||
-      head.rotations > 128 ||
+      head.rotations > MAX_LIMITS.maxRotations ||
       !Array.isArray(head.requestedScopes) ||
       head.requestedScopes.length === 0 ||
-      head.requestedScopes.length > 16
+      head.requestedScopes.length > MAX_LIMITS.maxScopes
     )
       throw new Error("Invalid stored grant");
     for (const time of [
