@@ -2,7 +2,8 @@
 
 ## 0.3.0
 
-Minor release: additive public API with unchanged defaults and dependency pins.
+Minor release: additive public API with unchanged defaults and dependency pins;
+`limits` validation is stricter (see the plain-object requirement below).
 
 - Export the frozen `MAX_LIMITS` ceilings alongside the unchanged, frozen
   `DEFAULT_LIMITS`. Hosts may explicitly raise `configuration.limits` up to

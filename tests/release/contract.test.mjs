@@ -9,10 +9,22 @@ import {
   verifyReleaseIdentity,
 } from "../../scripts/release-contract.mjs";
 import {
+  identity,
   signedGitFixture,
   specifications,
   withGitEnvironment,
 } from "./fixtures.mjs";
+
+test("the synthetic release identity tracks the package candidate version", async () => {
+  const { version } = JSON.parse(
+    await readFile(
+      new URL("../../packages/agent-access/package.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  assert.equal(identity.version, version);
+  assert.equal(identity.tag, `v${version}`);
+});
 
 test("the reviewed release package order and exact dependency pins are fixed", () => {
   assert.equal(RELEASE_REPOSITORY, "pegma-dev/agent-access");
