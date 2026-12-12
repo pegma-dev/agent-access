@@ -85,7 +85,7 @@ the limit while still returning `nextCursor`. Each item is the same safe `GrantV
 `getGrant` returns, including its current status, and can be revoked with
 `revokeGrant`. Grants approved before listing existed appear after the host
 runs the bounded, idempotent `backfillGrantIndex({ cursor, limit })` maintenance
-call. On upgrade to 0.2.0, run it once to completion, passing `nextCursor` to the
+call. When upgrading from a version before 0.2.0, run it once to completion, passing `nextCursor` to the
 next call until it is null (default 100 physical grant rows per call, maximum
 1000). Hosts that explicitly provision storage collections or roles must first
 provision `agent-access.owner-index.v1` with the same read/write/transaction

@@ -2,10 +2,10 @@
 
 ## Status and release boundary
 
-This repository releases only `@pegma/agent-access`. Its source is the `0.2.0`
-release candidate. Version `0.1.1` is already published as npm `latest`, and
-`v0.1.1` exists; do not reuse that version or tag. See the
-[dated public metadata pointers](BOOTSTRAP.md#observed-011-publication-pointers-2026-11-10)
+This repository releases only `@pegma/agent-access`. Its source is the `0.3.0`
+release candidate. Version `0.2.0` is already published as npm `latest`, and
+`v0.2.0` exists; do not reuse that version or tag. See the
+[dated public metadata pointers](BOOTSTRAP.md#observed-020-publication-pointers-2026-12-12)
 for the prior release and the limits of that observation. Maintainer
 2FA bootstrap of all five `0.1.0` packages, the four Knowledge Base packages
 and Agent Access, is complete with exact registry bytes confirmed and no OIDC
@@ -17,7 +17,7 @@ reviewed source heads, separate squash merge commits, exact primary CI runs,
 historical per-lane results, and review receipts. Those observations do not
 replace any current-head review, validation, or release preflight below.
 
-The `0.2.0` candidate still requires fresh current-head gates and review,
+The `0.3.0` candidate still requires fresh current-head gates and review,
 verified release protection and publisher configuration, an approved signed tag
 and release, and strict exact-version registry/provenance verification.
 Operators must verify actual npm distribution tags after bootstrap and
@@ -27,8 +27,7 @@ GitHub releases, publication, external configuration, or deployment. Follow the
 [maintainer handoff](BOOTSTRAP.md) for the completed bootstrap procedure and
 remaining trusted-release gates.
 
-Knowledge Base retains its own release process; its advertised release waits
-for verified Agent Access `0.2.0`. SD-02 requires verified advertised Knowledge
+Knowledge Base retains its own release process. SD-02 requires verified advertised Knowledge
 Base dependencies. Production host assembly requires exact verified advertised
 dependencies from both components. Source tests, local adapter conformance, and the official SDK
 protocol fixture establish source behavior; they do not establish real host
@@ -67,11 +66,11 @@ released dependencies, and imports the public package.
 The runtime pins remain `@pegma/audit@0.2.0`,
 `@pegma/authorization-core@0.4.0`, `@pegma/spine@0.1.2`, and
 `@pegma/storage-core@0.4.0`. This candidate changes the package version to
-`0.2.0` for the additive owner-scoped grant-listing API, package-maintained
-owner index, and opt-in multipart bearer transport, without changing dependency
-pins. Hosts with pre-0.2.0 grants must run `backfillGrantIndex` as a one-time
-upgrade step; multipart remains
-off by default. See the [changelog](../CHANGELOG.md).
+`0.3.0` for the additive exported `MAX_LIMITS` ceilings and opt-in
+longer-lived grant limits, without changing dependency pins or
+`DEFAULT_LIMITS`. No migration is required. Hosts upgrading from a version
+before 0.2.0 still need the one-time `backfillGrantIndex` step. See the
+[changelog](../CHANGELOG.md).
 `pnpm run release:pack` preserves development artifacts and a schema-1 manifest
 in a new `.release/agent-access-*` directory. It requires no tag and supplies no
 release identity or provenance. Publication rejects that development manifest;
@@ -80,7 +79,7 @@ use strict `prepare` for a releasable artifact.
 ## Strict release preparation
 
 Before merging release source, ensure the changelog has a version-only heading
-for the target version (for example, `## 0.2.0`), with no `Unreleased` label.
+for the target version (for example, `## 0.3.0`), with no `Unreleased` label.
 A publication date need not be predicted; retain actual publication timing in
 the release record after publication.
 

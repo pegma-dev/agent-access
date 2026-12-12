@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.3.0
+
+Minor release: additive public API with unchanged defaults and dependency pins;
+`limits` validation is stricter (see the plain-object requirement below).
+
+- Export the frozen `MAX_LIMITS` ceilings alongside the unchanged, frozen
+  `DEFAULT_LIMITS`. Hosts may explicitly raise `configuration.limits` up to
+  `accessLifetimeSeconds: 86400` (24-hour opaque access tokens),
+  `refreshFamilyLifetimeSeconds: 31536000` (365-day absolute refresh-family
+  lifetime), `maxRotations: 40000`, and `maxRows: 80005`. Every other ceiling
+  equals its default. Hosts that supply no overrides keep the existing behavior.
+- When `maxRotations` is supplied without `maxRows`, `maxRows` becomes
+  `Math.max(300, 2 * maxRotations + 5)`: four issuance rows, two rows per
+  rotation, and one reserved terminal row. An explicit `maxRows` is honored
+  exactly, even if it requires relinking before the rotation cap.
+- `limits` must now be a plain object with the local `Object.prototype` or a
+  null prototype. Every own string-keyed data property is validated, including
+  non-enumerable ones; unknown keys, symbol keys, accessors, class instances,
+  and cross-realm objects are rejected without invoking getters.
+- Stored grant validation accepts heads up to the new row and rotation ceilings.
+- Document the per-family storage footprint, bounded post-expiry cleanup, and
+  the wider exposure of longer-lived grants in the
+  [API guide](docs/API.md) and package README.
+
+### Host upgrade
+
+No storage migration is required. Hosts that pass `limits` as a class instance
+or other non-plain object must copy its values into a plain object. Before
+raising limits, size storage and retention
+cleanup for up to roughly 80000 rows per family, and pair longer lifetimes with
+owner grant listing and revocation. Each resource request still rechecks the
+grant head and current host authority. Grants that exceed the 0.2.0 caps of
+300 rows or 128 rotations fail stored-record validation if a host rolls back to
+0.2.0.
+
+### Release tooling
+
+Since 0.2.0, publication uses bounded post-upload confirmation polling that
+tolerates npm's publish-time scanning delay, as described in
+[release operations](docs/RELEASING.md). This changes release tooling only, not
+the package contents.
+
 ## 0.2.0
 
 - Add `listGrants(browserContext, { ownerPrincipal, cursor?, limit?, statuses? })` for

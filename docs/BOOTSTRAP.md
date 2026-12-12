@@ -4,17 +4,42 @@
 
 The maintainer owns npm publication and external configuration. As of
 2026-11-07, `@pegma/agent-access@0.1.0` has completed maintainer 2FA bootstrap
-with exact registry bytes confirmed and no OIDC provenance. Version `0.1.1`
-is already published as npm `latest`, and its `v0.1.1` tag exists. Source version
-`0.2.0` is the new release candidate; its release is not yet verified.
-Knowledge Base has its own release handoff and waits for
-verified Agent Access `0.2.0` before its advertised release.
+with exact registry bytes confirmed and no OIDC provenance. Versions `0.1.1`
+and `0.2.0` were later published by release-triggered Publish runs; `0.2.0` is
+published as npm `latest`, and its `v0.2.0` tag exists. Source version `0.3.0`
+is the new release candidate; its release is not yet verified. Knowledge Base
+has its own release handoff.
 
 Creating the package name and advertising the first trusted release are
 separate steps. Maintainer 2FA publication supplies no OIDC provenance and
 cannot substitute for strict `verify` in [release operations](RELEASING.md).
 The historical AUTH-01 source result does not replace this change's required
 current-head code/security review and Node 22/24 gate.
+
+## Observed 0.2.0 publication pointers: 2026-12-12
+
+Read-only checks on 2026-12-12 found the existing
+[0.2.0 GitHub release](https://github.com/pegma-dev/agent-access/releases/tag/v0.2.0)
+and its linked [Publish run](https://github.com/pegma-dev/agent-access/actions/runs/42890853173).
+GitHub reports that the release-triggered run's latest attempt completed
+successfully, including signed-identity validation, both Node release gates,
+preparation, exact-artifact publication, and the separate
+registry-release/consumer verification job. An earlier attempt's publication
+job did not succeed. The npm registry reports version `0.2.0`, with
+`latest=0.2.0` and `bootstrap=0.1.0`. Recheck mutable distribution tags before
+relying on them:
+
+```sh
+npm view @pegma/agent-access@0.2.0 version dist-tags --json --registry https://registry.npmjs.org
+gh api repos/pegma-dev/agent-access/releases/tags/v0.2.0
+gh api repos/pegma-dev/agent-access/actions/runs/42890853173
+gh api repos/pegma-dev/agent-access/actions/runs/42890853173/jobs
+```
+
+These are pointers to observed public metadata, not a reconstructed publication
+receipt. This repository does not retain a 0.2.0 artifact ID or independently
+recorded manifest digest here; this check did not download or re-verify registry
+bytes, signatures, or provenance. It supplies no release evidence for 0.3.0.
 
 ## Observed 0.1.1 publication pointers: 2026-11-10
 
@@ -103,7 +128,7 @@ requested publish tag alone does not establish actual distribution-tag state.
 
 The following procedure records the completed first publication. Do not
 recreate or move its tag, rebuild its artifact, or republish the immutable
-version. Use the separate trusted-release procedure for the `0.2.0` candidate.
+version. Use the separate trusted-release procedure for the `0.3.0` candidate.
 
 1. Confirm npm ownership and publishing permission for `@pegma/agent-access`.
    Record the responsible maintainer and keep credentials and one-time codes
@@ -174,8 +199,8 @@ to `pegma-dev/agent-access`, exact workflow `publish.yml`, and environment
 `npm-publish`; explicitly permit direct publishing. Check npm's first-use
 timing before configuring it for the reviewed trusted release.
 
-The `0.2.0` candidate adds owner-scoped grant listing, the owner index, and
-opt-in multipart bearer transport; dependent pins must be synchronized across consumers.
+The `0.3.0` candidate adds the exported `MAX_LIMITS` ceilings for opt-in
+longer-lived grants with scaled row limits; dependent pins must be synchronized across consumers.
 It still requires fresh current-head code/security review and the full Node
 22/24 gate. A manually published version cannot be republished through OIDC to
 acquire provenance. After the candidate's gates pass and external publisher
@@ -189,7 +214,6 @@ Advertise availability only after the separate unprivileged strict `verify`
 job succeeds: registry bytes/dependencies, a clean exact-version registry
 consumer, registry signatures, and matching source/workflow/tag/commit
 provenance. Preserve that result with the release identity and independent
-manifest digest. Knowledge Base's advertised release follows verified Agent
-Access `0.2.0`. Both hosts additionally require verified advertised Knowledge Base
+manifest digest. Knowledge Base retains its own release process. Both hosts additionally require verified advertised Knowledge Base
 and their retained actual login/Admin-consent/client/staging acceptance before
 activation. Registry publication closes none of those host gates.
